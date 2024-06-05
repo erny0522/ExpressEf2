@@ -12,6 +12,7 @@ import android.app.Dialog;
 import android.app.PendingIntent;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothHeadset;
+import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.DialogInterface;
@@ -425,7 +426,7 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
 
                         try {
                             Log.i("response22", ""+ response.getString("url"));
-                            compartirPdfWs("1",response.getString("url"), "maicol");
+//                            compartirPdfWs("1",response.getString("url"), "maicol");
 
                         } catch (JSONException e) {
                             e.printStackTrace();
@@ -514,37 +515,91 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
 
     }
 
-    public void compartirPdfWs(String celular, String pdfUrl,String nombre) {
+    public void compartirPdfWs(String celular, String pdfUrl,String nombre, String esTexto) {
         if (pdfUrl != null) {
             if (appInstalada("com.whatsapp")) {
-                try {
-                    URL url = new URL(pdfUrl);
-                    HttpURLConnection connection = (HttpURLConnection) url.openConnection();
-                    connection.setDoInput(true);
-                    connection.connect();
-                    InputStream input = connection.getInputStream();
-                    File file = new File(getCacheDir(), nombre + ".pdf");
-                    FileOutputStream fos = new FileOutputStream(file);
-                    byte[] buffer = new byte[1024];
-                    int len;
-                    while ((len = input.read(buffer)) != -1) {
-                        fos.write(buffer, 0, len);
+
+                if(esTexto.equals("0")){
+                    try {
+                        URL url = new URL(pdfUrl);
+                        HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+                        connection.setDoInput(true);
+                        connection.connect();
+                        InputStream input = connection.getInputStream();
+                        File file = new File(getCacheDir(), nombre + ".pdf");
+                        FileOutputStream fos = new FileOutputStream(file);
+                        byte[] buffer = new byte[1024];
+                        int len;
+                        while ((len = input.read(buffer)) != -1) {
+                            fos.write(buffer, 0, len);
+                        }
+                        fos.flush();
+                        fos.close();
+                        input.close();
+                        Intent intent = new Intent(Intent.ACTION_SEND);
+                        intent.addFlags(FLAG_GRANT_READ_URI_PERMISSION);
+                        intent.putExtra("jid", celular + "@s.whatsapp.net");
+                        intent.setPackage("com.whatsapp");
+                        intent.setType("application/pdf");
+                        Uri uri = FileProvider.getUriForFile(this, "com.mediasoft.prestan2.provider", file);
+                        intent.putExtra(Intent.EXTRA_STREAM, uri);
+                        startActivity(Intent.createChooser(intent, "Compartir PDF"));
+                    } catch (IOException e) {
+                        Log.e("errorCompartir", "" + e.getMessage());
+                        Toast.makeText(getApplication(), "Error al compartir el PDF", Toast.LENGTH_LONG).show();
                     }
-                    fos.flush();
-                    fos.close();
-                    input.close();
-                    Intent intent = new Intent(Intent.ACTION_SEND);
-                    intent.addFlags(FLAG_GRANT_READ_URI_PERMISSION);
-                    intent.putExtra("jid", celular + "@s.whatsapp.net");
-                    intent.setPackage("com.whatsapp");
-                    intent.setType("application/pdf");
-                    Uri uri = FileProvider.getUriForFile(this, "com.mediasoft.prestan2.provider", file);
-                    intent.putExtra(Intent.EXTRA_STREAM, uri);
-                    startActivity(Intent.createChooser(intent, "Compartir PDF"));
-                } catch (IOException e) {
-                    Log.e("errorCompartir", "" + e.getMessage());
-                    Toast.makeText(getApplication(), "Error al compartir el PDF", Toast.LENGTH_LONG).show();
+
                 }
+                else if(esTexto.equals("1")){
+                    try {
+                        Intent intent = new Intent(Intent.ACTION_SEND);
+                        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        intent.putExtra("jid", celular + "@s.whatsapp.net"); // Número de teléfono al que se enviará el mensaje
+                        intent.setPackage("com.whatsapp");
+                        intent.setType("text/plain"); // Especificar el tipo MIME como texto plano
+                        intent.putExtra(Intent.EXTRA_TEXT, pdfUrl); // Aquí agregas el mensaje de texto
+                        startActivity(Intent.createChooser(intent, "Compartir Texto"));
+                    } catch (ActivityNotFoundException e) {
+                        // Manejar la excepción si WhatsApp no está instalado
+                        Toast.makeText(getApplicationContext(), "WhatsApp no está instalado", Toast.LENGTH_SHORT).show();
+                    }
+
+                }
+                else if (esTexto.equals("4")){
+                    try {
+                        URL url = new URL(pdfUrl); // URL de la imagen
+                        HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+                        connection.setDoInput(true);
+                        connection.connect();
+                        InputStream input = connection.getInputStream();
+                        File file = new File(getCacheDir(), nombre + ".png"); // Cambia la extensión según el formato de la imagen
+                        FileOutputStream fos = new FileOutputStream(file);
+                        byte[] buffer = new byte[1024];
+                        int len;
+                        while ((len = input.read(buffer)) != -1) {
+                            fos.write(buffer, 0, len);
+                        }
+                        fos.flush();
+                        fos.close();
+                        input.close();
+
+                        Intent intent = new Intent(Intent.ACTION_SEND);
+                        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        intent.putExtra("jid", celular + "@s.whatsapp.net"); // Número de teléfono al que se enviará la imagen
+                        intent.setPackage("com.whatsapp");
+                        intent.setType("image/*"); // Cambia el tipo MIME a image/*
+                        Uri uri = FileProvider.getUriForFile(this, "com.mediasoft.prestan2.provider", file);
+                        intent.putExtra(Intent.EXTRA_STREAM, uri);
+                        startActivity(Intent.createChooser(intent, "Compartir Imagen"));
+                    } catch (IOException e) {
+                        Log.e("errorCompartir", "" + e.getMessage());
+                        Toast.makeText(getApplication(), "Error al compartir la imagen", Toast.LENGTH_LONG).show();
+                    }
+
+
+                }
+
+
 
             } else {
                 Toast.makeText(getApplication(), "WhatsApp no instalado", Toast.LENGTH_LONG).show();
@@ -955,7 +1010,7 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
 
     public void actualizar_verison(){
         RequestQueue queue = Volley.newRequestQueue(this);
-        String url ="https://dev.prestan2.com/v7/apk_versions/app_version.php";
+        String url ="https://app.prestan2.com/v7/apk_versions/app_version.php";
         String versionName = BuildConfig.VERSION_NAME;
 
         StringRequest stringRequest = new StringRequest(Request.Method.POST, url,

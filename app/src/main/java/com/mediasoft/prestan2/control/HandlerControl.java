@@ -282,7 +282,7 @@ public class HandlerControl {
         new Thread(new Runnable() {
             @Override
             public void run() {
-                activity.compartirPdfWs(celular, url,recibo);
+                activity.compartirPdfWs(celular, url,recibo, esTexto);
             }
         }).start();
     }
