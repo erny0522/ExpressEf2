@@ -1,0 +1,66 @@
+<!doctype html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Prestando</title>
+    <!--<link rel="stylesheet" type="text/css" href="file:///android_asset/css/estilo.css" /> -->
+    <link rel="stylesheet" type="text/css" href="file:///android_asset/css/bootstrap.min.css" />
+    <link rel="stylesheet" type="text/css" href="file:///android_asset/css/bootstrap-theme.min.css" />
+
+    <script src="file:///android_asset/js/jquery-3.2.0.min.js"></script>
+    <script src="file:///android_asset/js/bootstrap.min.js"></script>
+    <script src="file:///android_asset/js/bootbox.min.js"></script>
+    <script src="file:///android_asset/js/socket.io.js"></script>
+    <script src="file:///android_asset/js/index.js"></script>
+</head>
+
+<body>
+<form role="form" method="post" action="https://104.197.183.20/lg/index.php?app=android">
+    <br>
+    <div class="form-group input-group">
+        <span class="input-group-addon"><i class="fa fa-user"></i></span>
+        <input type="text" class="form-control" placeholder="Usuario" value="demo" name="email" id="usuario" autofocus="">
+    </div>
+    <div class="form-group input-group">
+        <span class="input-group-addon"><i class="fa fa-lock"></i></span>
+        <input type="password" class="form-control" id="clave" placeholder="Contraseña" name="password" value="123">
+    </div>
+    <button type="button" id="btnEntrar" class="btn btn-primary">Entrar</button>
+    <button type="button" id="foto" class="btn btn-primary">Foto</button>
+</form>
+<!-- Button trigger modal
+<button type="button" class="btn btn-primary btn-lg" data-toggle="modal" data-target="#myModal">
+    Launch demo modal
+</button>-->
+<!-- Modal
+<div class="modal fade" id="myModal" tabindex="-1" role="dialog" aria-labelledby="myModalLabel">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                <h4 class="modal-title" id="myModalLabel">Modal title</h4>
+            </div>
+            <div class="modal-body">
+                Probando
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary">Save changes</button>
+            </div>
+        </div>
+    </div>
+</div>-->
+<script>
+    $('#btnEntrar').on('click', function(){
+        $.post('https://104.197.183.20/lg/index.php?app=android', {email:$('#usuario').val(), clave: $('#clave').val()}, function(data){
+            console.log(data.length);
+        });
+    });
+
+    $('#foto').on('click', function(){
+        ANDROID.tomarImagen();
+    });
+</script>
+
+</body>
+</html>

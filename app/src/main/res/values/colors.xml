@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <color name="colorPrimary">#8593ef</color>
+    <color name="colorPrimaryDark">#303f9f</color>
+    <color name="colorAccent">#FF4081</color>
+    <color name="primary_material_dark_1">#f01b1b</color>
+    <color name="primary_material_light_1">#7bf5f5f5</color>
+    <color name="tema">#FFD71C</color>
+    <color name="transparente">#3ec5bcbc</color>
+    <color name="franja_encabezado">#ff8e01</color>
+    <color name="rojo">#d54d4d</color>
+    <color name="verde">#34a853</color>
+    <color name="primary">#3F51B5</color>
+    <color name="primary_dark">#303F9F</color>
+    <color name="accent">#ff4081</color>
+    <color name="azulSuave">#303f9f</color>
+    <color name="btns">#a1c3e6</color>
+    <color name="blanco">#ffffff</color>
+    <color name="btn_inicio">#bf0000</color>
+    <color name="bg_color_border">#d1cdbd</color>
+    <color name="borde_redondo">#002c44</color>
+</resources>

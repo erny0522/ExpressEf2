@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Cambiar de color al presionarlo -->
+    <item android:drawable="@drawable/styles_oval"
+    android:state_pressed="true"/>
+
+    <!-- El Background que sea ovalado-->
+    <item android:drawable="@drawable/styles_round" />
+</selector>

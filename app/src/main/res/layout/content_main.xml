@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+                xmlns:app="http://schemas.android.com/apk/res-auto"
+                xmlns:tools="http://schemas.android.com/tools"
+                android:id="@+id/content_main"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                app:layout_behavior="@string/appbar_scrolling_view_behavior"
+                tools:context=".MainActivity"
+                tools:showIn="@layout/activity_main"
+                android:background="@color/blanco">
+
+    <ProgressBar
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:id="@+id/progressbar"
+        android:layout_alignParentRight="true"
+        android:layout_alignParentEnd="true"
+        android:layout_alignParentTop="true"
+        android:layout_alignParentLeft="true"
+        android:layout_alignParentStart="true"
+        android:visibility="invisible" />
+
+    <WebView
+        android:layout_width="fill_parent"
+        android:layout_height="fill_parent"
+        android:id="@+id/webkit"
+        android:visibility="visible">
+
+    </WebView>
+
+    <ImageView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:id="@+id/imagen"
+        android:visibility="gone"/>
+
+    <ImageView
+        android:layout_width="500dp"
+        android:layout_height="500dp"
+        app:srcCompat="@drawable/logo_principal"
+        android:id="@+id/imgLogoPrincipal"
+        android:src="@drawable/logo_principal"
+        android:layout_centerInParent="true"/>
+
+    <LinearLayout
+        android:orientation="horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:id="@+id/lyoutLogo"
+        android:visibility="invisible">
+
+        <ImageView
+            android:id="@+id/imgLogo"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            app:srcCompat="@drawable/bg_menu" />
+
+
+    </LinearLayout>
+
+    <LinearLayout
+        android:orientation="horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:id="@+id/lyoutQR"
+        android:visibility="invisible">
+
+        <ImageView
+            app:srcCompat="@drawable/bg_menu"
+            android:id="@+id/imgDemo"
+            android:scaleType="fitCenter"
+            android:layout_height="125dp"
+            android:layout_width="match_parent"/>
+    </LinearLayout>
+
+    <LinearLayout
+        android:orientation="horizontal"
+        android:background="@drawable/bg_menu"
+        android:id="@+id/lyoutMenu"
+        android:touchscreenBlocksFocus="true"
+        android:gravity="center_vertical|center_horizontal"
+        android:layout_height="30dp"
+        android:layout_width="30dp"
+        android:layout_alignParentTop="true"
+        android:layout_alignParentRight="true"
+        android:layout_alignParentEnd="true"
+        android:layout_marginTop="20dp"
+        android:visibility="invisible">
+
+    </LinearLayout>
+
+</RelativeLayout>

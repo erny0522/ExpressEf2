@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="fill_parent"
+    android:layout_height="450dp"
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical">
+
+    <RelativeLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content">
+
+        <LinearLayout
+            android:orientation="vertical"
+            android:layout_width="350dp"
+            android:id="@+id/linearLayout3"
+            android:layout_marginTop="27dp"
+            android:background="@drawable/styles_oval"
+            android:layout_height="300dp">
+
+            <LinearLayout
+                android:orientation="horizontal"
+                android:layout_width="fill_parent"
+                android:layout_height="300dp"
+                android:layout_marginBottom="10dp"
+                android:id="@+id/linearLayout2"
+                android:layout_marginRight="10dp"
+                android:layout_marginLeft="10dp"
+                android:gravity="center">
+
+                <ScrollView
+                    android:layout_width="fill_parent"
+                    android:layout_height="fill_parent"
+                    android:id="@+id/svChat"
+                    android:fillViewport="true" >
+
+                    <LinearLayout
+                        android:orientation="horizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_horizontal|center">
+
+                        <LinearLayout
+                            android:orientation="vertical"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:weightSum="1"
+                            android:foregroundGravity="left"
+                            android:layout_marginRight="15dp"
+                            android:id="@+id/lyoutSalir">
+
+                            <ImageView
+                                app:srcCompat="@drawable/salir"
+                                android:id="@+id/imageView"
+                                android:layout_width="100dp"
+                                android:layout_height="100dp" />
+
+                            <TextView
+                                android:text="Salir"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:id="@+id/textView"
+                                android:gravity="center"
+                                android:textSize="24sp"
+                                android:textStyle="normal|bold"
+                                android:textColor="#F53828" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:orientation="vertical"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:gravity="center"
+                            android:layout_marginLeft="15dp"
+                            android:id="@+id/lyoutDispositivos">>
+
+                            <ImageView
+                                app:srcCompat="@drawable/printer"
+                                android:id="@+id/imageView1"
+                                android:layout_width="100dp"
+                                android:layout_height="100dp" />
+
+                            <TextView
+                                android:text="Dispositivos"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:id="@+id/textView1"
+                                android:gravity="center"
+                                android:textSize="24sp"
+                                android:textStyle="normal|bold"
+                                android:textColor="#1189F5"
+                                android:layout_marginLeft="5dp"
+                                android:layout_marginRight="5dp" />
+
+                        </LinearLayout>
+                    </LinearLayout>
+                </ScrollView>
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+        <ImageView
+            android:layout_width="40dp"
+            android:layout_height="50dp"
+            android:id="@+id/imgCerrar"
+            android:src="@drawable/btn_close_ico"
+            android:layout_alignParentTop="true"
+            android:layout_alignParentRight="true"
+            android:layout_marginRight="20dp"
+            android:clickable="true" />
+    </RelativeLayout>
+
+</LinearLayout>

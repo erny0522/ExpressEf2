@@ -1,0 +1,72 @@
+<resources>
+    <!-- Base application theme. -->
+    <style name="TemaApp" parent="@style/AppTheme">
+        <item name="windowNoTitle">false</item>
+        <item name="windowActionBar">false</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:actionBarStyle">@style/MyBar</item>
+    </style>
+
+    <style name="MyBar" parent="@android:style/Theme.Holo.Light.NoActionBar.Fullscreen">
+        <item name="windowNoTitle">false</item>
+        <item name="windowActionBar">false</item>
+        <item name="android:windowFullscreen">true</item>
+    </style>
+
+    <style name="TemaAppA" parent="@style/Theme.AppCompat.Light">
+        <item name="android:windowActionBar">true</item>
+        <item name="windowActionBar">true</item>
+        <item name="android:windowNoTitle">false</item>
+        <item name="windowNoTitle">false</item>
+        <item name="actionBarStyle">@style/MyActionBar</item>
+        <item name="android:actionBarStyle">@style/MyActionBar</item>
+        <item name="colorPrimary">@color/primary</item>
+        <item name="colorPrimaryDark">@color/primary_dark</item>
+        <item name="colorAccent">@color/accent</item>
+        <item name="android:titleTextColor">@color/blanco</item>
+    </style>
+
+    <!-- ActionBar styles -->
+    <style name="MyActionBar" parent="@android:style/Widget.Holo.Light.ActionBar">
+        <item name="android:displayOptions">showHome|useLogo</item>
+        <item name="displayOptions">showHome|useLogo</item>
+        <item name="android:background">@android:color/transparent</item>
+        <item name="android:logo">@android:color/transparent</item>
+        <item name="logo">@android:color/transparent</item>
+        <item name="background">@android:color/transparent</item>
+        <item name="backgroundStacked">@android:color/transparent</item>
+        <item name="backgroundSplit">@android:color/transparent</item>
+        <item name="android:titleTextColor">@color/blanco</item>
+    </style>
+
+    <!-- Base application theme. -->
+    <style name="AppThemeInicio" parent="@style/Theme.AppCompat.Light.DarkActionBar">
+        <item name="actionBarStyle">@style/MyActionBarInicio</item>
+        <item name="android:actionBarStyle">@style/MyActionBarInicio</item>
+    </style>
+
+    <!-- ActionBar styles -->
+    <style name="MyActionBarInicio" parent="@style/Widget.AppCompat.ActionBar">
+        <item name="android:background">@color/transparente</item>
+        <item name="displayOptions">showHome</item> <!-- pre-v11-compatibility -->
+        <item name="android:displayOptions">showHome</item>
+    </style>
+
+    <style name="alert_solicitud" parent="android:Theme.Holo.Dialog.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@color/transparente</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowIsFloating">true</item>
+        <!-- <item name="android:backgroundDimEnabled">false</item> -->
+    </style>
+
+    <style name="DialogAnimation" parent="@android:style/Theme.Dialog">
+        <item name="android:windowEnterAnimation">@anim/dialog_entrada</item>
+        <item name="android:windowExitAnimation">@anim/dialog_salida</item>
+    </style>
+
+    <style name="AppBarOverlay" parent="ThemeOverlay.AppCompat.Dark.ActionBar" />
+    <style name="PopupOverlay" parent="ThemeOverlay.AppCompat.Light" />
+
+</resources>
