@@ -306,7 +306,7 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
         androidID = System.getString(this.getContentResolver(), Settings.Secure.ANDROID_ID);
 
         //Servidor desarrollo https://dev.prestan2.com/v5/?gpp=1
-        urls[0] =    "https://dev.prestan2.com/v7/?app=1";
+        urls[0] =    "https://app.prestan2.com/v7/?app=1";
         urls[1] = "file:///android_asset/error.html";
 
         actualizar_verison();
