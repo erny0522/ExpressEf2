@@ -4,6 +4,7 @@ plugins {
 
 android {
     compileSdkVersion 30
+    namespace "com.mediasoft.prestan2"
     buildToolsVersion "30.0.3"
     signingConfigs {
         release {
