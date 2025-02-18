@@ -1,11 +1,19 @@
 plugins {
     id 'com.android.application'
+    id 'com.google.gms.google-services'
+
 }
 
 android {
-    compileSdkVersion 30
+    buildFeatures{
+        buildConfig = true
+    }
+    // compileSdkVersion is deprecated: It's recommended to use compileSdk instead
+    // compileSdkVersion 32
+    // Use compileSdk instead of compileSdkVersion
+    compileSdk 35 // Use the same version as targetSdk or a newer one
     namespace "com.mediasoft.prestan2"
-    buildToolsVersion "30.0.3"
+
     signingConfigs {
         release {
             keyAlias 'keystore'
@@ -18,9 +26,9 @@ android {
         applicationId "com.mediasoft.prestan2"
         buildConfigField 'boolean', 'HIDDEN_APP', 'false'
         minSdkVersion 23
-        targetSdkVersion 30
-        versionCode 19// debe subir el version code luego de un cambio en la app
-        versionName "2.2.4"
+        targetSdkVersion 35
+        versionCode 20// debe subir el version code luego de un cambio en la app
+        versionName "3.0.0"
         multiDexEnabled true
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -68,58 +76,53 @@ android {
             assets.srcDirs = ['src/main/assets/']
         }
     }
-    dexOptions {
-        javaMaxHeapSize "4g"
-    }
+
 }
 
 dependencies {
 
     implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation 'androidx.core:core:1.15.0'
     androidTestImplementation('androidx.test.espresso:espresso-core:3.1.0', {
         exclude group: 'com.android.support', module: 'support-annotations'
     })
 
-    implementation 'com.google.maps.android:android-maps-utils:0.4.3'
-    //noinspection GradleCompatible
-    implementation 'androidx.appcompat:appcompat:1.0.0'
-    implementation 'com.google.android.gms:play-services-maps:10.2.1'
+    implementation 'com.google.maps.android:android-maps-utils:3.8.2'
+    implementation "com.google.firebase:firebase-iid:21.1.0"
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'com.google.android.gms:play-services-maps:19.0.0'
 
-    implementation 'androidx.appcompat:appcompat:1.2.0'
-    implementation 'com.google.android.material:material:1.3.0'
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'com.google.android.material:material:1.12.0'
     testImplementation 'junit:junit:4.+'
-    androidTestImplementation 'androidx.test.ext:junit:1.1.2'
-    androidTestImplementation 'androidx.test.espresso:espresso-core:3.3.0'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    androidTestImplementation 'androidx.test.espresso:espresso-core:3.6.1'
     implementation 'androidx.multidex:multidex:2.0.1'
-    implementation 'androidx.preference:preference:1.1.1'
+    implementation 'androidx.preference:preference:1.2.1'
     testImplementation 'org.robolectric:robolectric:4.1'
-    googleImplementation 'com.google.firebase:firebase-core:17.5.0'
-    googleImplementation 'com.google.firebase:firebase-crashlytics-gradle:2.3.0'
-    googleImplementation 'com.google.firebase:firebase-analytics:17.5.0'
-    googleImplementation 'com.google.android.gms:play-services-location:17.5.0'
-    googleImplementation 'com.google.android.play:core:1.8.2'
+    googleImplementation 'com.google.firebase:firebase-core:21.1.1'
+    googleImplementation 'com.google.firebase:firebase-crashlytics-gradle:3.0.3'
+    googleImplementation 'com.google.firebase:firebase-analytics:22.2.0'
+    googleImplementation 'com.google.android.play:core:1.10.4'
+
+    googleImplementation 'com.google.android.gms:play-services-location:21.3.0'
     implementation 'com.google.zxing:core:3.2.1'
     implementation 'org.lucee:commons-io:2.4.0'
 
     //noinspection GradleCompatible
-    implementation 'com.google.firebase:firebase-messaging:10.2.0'
-    implementation 'com.google.firebase:firebase-auth:10.2.0'
-    implementation 'com.google.firebase:firebase-database:10.2.0'
-    implementation 'com.google.android.gms:play-services:10.2.1'
-    implementation 'com.android.volley:volley:1.1.0'
-
+    implementation 'com.google.firebase:firebase-messaging:24.1.0'
+    implementation 'com.google.firebase:firebase-auth:23.2.0'
+    implementation 'com.google.firebase:firebase-database:21.0.0'
+    implementation 'com.google.android.gms:play-services:12.0.1'
+    implementation 'com.android.volley:volley:1.2.1'
     //Firebase Dependencies
     //implementation platform('com.google.firebase:firebase-bom:26.8.0')
     implementation 'com.google.firebase:firebase-analytics'
-    //Libreria Glide
-    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.3.9'
-    //Libreria picasso
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3'
     implementation 'com.squareup.picasso:picasso:2.71828'
- //Libreria Volley
-    implementation 'com.android.volley:volley:1.1.1'
+    implementation 'com.android.volley:volley:1.2.1'
     implementation 'com.github.Piashsarker:AndroidAppUpdateLibrary:1.0.4'
-
-    implementation 'com.github.bumptech.glide:glide:4.15.0'
+    implementation 'com.github.bumptech.glide:glide:4.16.0'
     annotationProcessor 'com.github.bumptech.glide:compiler:4.15.0'
 
 

@@ -1,6 +1,7 @@
 package com.mediasoft.prestan2;
 
 import static android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION;
+import static androidx.core.content.ContextCompat.getSystemService;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
@@ -18,32 +19,35 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.Matrix;
 import android.graphics.drawable.ColorDrawable;
-import android.graphics.drawable.Drawable;
 import android.location.Location;
 import android.location.LocationManager;
+import android.media.ExifInterface;
 import android.net.Uri;
-import android.os.AsyncTask;
-import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
+import android.os.Looper;
 import android.provider.MediaStore;
 import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
+import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
+import androidx.localbroadcastmanager.content.LocalBroadcastManager;
+import androidx.multidex.BuildConfig;
 import androidx.multidex.MultiDex;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import android.telephony.SmsManager;
-import android.telephony.TelephonyManager;
 import android.util.Base64;
 import android.util.Log;
 import android.view.KeyEvent;
@@ -73,37 +77,35 @@ import com.android.volley.VolleyError;
 import com.android.volley.toolbox.JsonObjectRequest;
 import com.android.volley.toolbox.StringRequest;
 import com.android.volley.toolbox.Volley;
-
 import com.dcastalia.localappupdate.DownloadApk;
 import com.google.android.gms.location.LocationRequest;
 import com.google.android.gms.maps.model.LatLng;
 import com.google.android.gms.tasks.OnCompleteListener;
 import com.google.android.gms.tasks.Task;
+import com.google.firebase.FirebaseApp;
 import com.google.firebase.FirebaseNetworkException;
 import com.google.firebase.auth.AuthResult;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthInvalidUserException;
 import com.google.firebase.auth.FirebaseUser;
-
 import org.json.JSONException;
 import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
-
 import java.security.MessageDigest;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-
 import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
 import com.mediasoft.prestan2.conexion.Bluetooth;
@@ -113,11 +115,13 @@ import com.mediasoft.prestan2.control.Archivos;
 import com.mediasoft.prestan2.control.ExifUtil;
 import com.mediasoft.prestan2.control.HandlerControl;
 import com.mediasoft.prestan2.control.ImagenesAimprimir;
-
 import com.mediasoft.prestan2.control.QR;
 import com.mediasoft.prestan2.control.SSL;
 import com.mediasoft.prestan2.db.DB;
 import com.mediasoft.prestan2.modelo.PerTipo;
+import com.mediasoft.prestan2.permisos.PermissionManager;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 
 
 
@@ -134,7 +138,8 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
     private String dispositivo;
     private Servidor servidor;
     private File directorio;
-    private Uri parametros;
+    private File photoFile = null;
+    private Uri photoURI;
     private Set<String> paramNames;
     private String value;
     private static MainActivity main;
@@ -151,8 +156,8 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
     private PendingIntent alarmIntent;
     private static final int ALARM_MANAGER_INTERVAL = 15000;
     private HandlerControl handlerControl;
-
-//    protected GoogleApiClient mGoogleApiClient;
+    private Handler handlerGPS;
+    private Runnable runnableGPS;
     private static Location mLastLocation;
     private LatLng latLng;
     private LocationRequest mLocationRequest;
@@ -186,7 +191,6 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
     private AlertDialog.Builder alerta;
     private AlertDialog dialogo;
     private Intent dipositivos;
-
     private FirebaseUser usuario;
     private FirebaseAuth mAuth;
     //private Conexion internet;
@@ -205,20 +209,35 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
     private static LocationManager locationManager;
     private FirebaseDatabase databaseFirebase;
     private DatabaseReference referenciaFirebase;
-
-
+    private static final int CAMERA_PERMISSION_REQUEST_CODE = 101;
+    private TrackingController2 trackingController2;
     private  ImageView imagen;
 
+    private String currentPhotoPath;
+    String[] permissions = {Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.CAMERA};
+    int requestCode = 101;
+    private PermissionManager permissionManager;
+
+    @SuppressLint("SetJavaScriptEnabled")
     @RequiresApi(api = Build.VERSION_CODES.R)
     @Override
     protected void onCreate(final Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        FirebaseApp.initializeApp(this);
+
+        IntentFilter filter = new IntentFilter("com.mediasoft.prestan2.ACTION_LOCATION_UPDATE");
+        LocalBroadcastManager.getInstance(this).registerReceiver(locationReceiver, filter);
+        //Manejos de permisos globales
+
+        permissionManager = new PermissionManager(this);
+
+
+
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         setContentView(R.layout.activity_main);
         MultiDex.install(this);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,
                 WindowManager.LayoutParams.FLAG_FULLSCREEN);
-
 
         String url = "https://py-pdf-tsmfnhfyza-uc.a.run.app/";
 
@@ -237,7 +256,7 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
         menu = (LinearLayout) findViewById(R.id.lyoutMenu);
 
         alarmManager = (AlarmManager) getSystemService(ALARM_SERVICE);
-        alarmIntent = PendingIntent.getBroadcast(this.getApplicationContext(), 0, new Intent(main, AutostartReceiver.class), 0);
+        alarmIntent = PendingIntent.getBroadcast(this.getApplicationContext(), 0, new Intent(main, AutostartReceiver.class), PendingIntent.FLAG_IMMUTABLE);
 
 
         menu.setOnClickListener(new View.OnClickListener() {
@@ -273,15 +292,14 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
         }
 
         imgLogoPrincipal = (ImageView) findViewById(R.id.imgLogoPrincipal);
-        //imgLogoPrincipal.setVisibility(View.INVISIBLE);
         imgQR = (ImageView) findViewById(R.id.imgDemo);
         imgLogo = (ImageView) findViewById(R.id.imgLogo);
         lyoutLogo = (LinearLayout) findViewById(R.id.lyoutLogo);
         lyoutQR = (LinearLayout) findViewById(R.id.lyoutQR);
 
             try{
-            deleteCache();
-        }catch (Exception e){}
+                deleteCache();
+                } catch (Exception e){}
 
         try{
             directorio = new File(this.getFilesDir() + "/" + "prestan2/");
@@ -301,7 +319,7 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
         }
 
         urls = new String[2];
-        //prestan2.com/";
+
 
         androidID = System.getString(this.getContentResolver(), Settings.Secure.ANDROID_ID);
 
@@ -309,17 +327,11 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
         urls[0] =    "https://app.prestan2.com/v7/?app=1";
         urls[1] = "file:///android_asset/error.html";
 
-        actualizar_verison();
         //Ejeutar los permiso si cumple con la version de android
-        if(Build.VERSION.SDK_INT>= Build.VERSION_CODES.M){
-//            if (ActivityCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
-////                    && ActivityCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED)
-//                    && ActivityCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED)
-//                && ActivityCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED)
+        if(Build.VERSION.SDK_INT <= 33){
             {
-                try{
+                try {
                     insertDummyContactWrapper();
-
                 } catch (Exception e){
                     Log.e("permisos", "" + e.getMessage());
                 }
@@ -405,15 +417,46 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
         });
 
     }
+    private void sendLocationToWebView(double lat, double lon) {
+//        Toast.makeText(this, "Latitud: " + lat + ", Longitud: " + lon, Toast.LENGTH_SHORT).show();
+        if (browser != null) {
+            String jsCode = "javascript:updateLocationFromAndroid(" + lat + "," + lon + ")";
+            browser.loadUrl(jsCode);
+        }
+    }
+    private final BroadcastReceiver locationReceiver = new BroadcastReceiver() {
+
+
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            double latitude = intent.getDoubleExtra("latitude", 0);
+            double longitude = intent.getDoubleExtra("longitude", 0);
+            Log.i("locationReceiver", "Latitud: " + latitude + ", Longitud: " + longitude);
+            // Enviar coordenadas al WebView
+            sendLocationToWebView(latitude, longitude);
+        }
+    };
     public void update_app(){
         //url de las actualizaciones de los apks
         String url = "https://dev.prestan2.com/v7/apk_versions/app.apk";
         DownloadApk downloadApk = new DownloadApk(MainActivity.this);
-        // With standard fileName 'App Update.apk'
         downloadApk.startDownloadingApk(url);
-
-        // With custom fileName, e.g. 'Update 2.0'
         downloadApk.startDownloadingApk(url, "app_prestan2");
+    }
+
+    private boolean isCameraPermissionGranted() {
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    // Método para solicitar el permiso
+    private void requestCameraPermission() {
+        if (ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.CAMERA)) {
+            // Muestra una explicación del por qué necesitas el permiso (opcional)
+            Log.d("Permission", "Se necesita el permiso de la cámara para capturar imágenes.");
+        }
+
+        // Solicitar el permiso
+        ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA}, CAMERA_PERMISSION_REQUEST_CODE);
     }
 
     public void postJsonObject(JSONObject jsonObject, String url) {
@@ -661,7 +704,13 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
     }
 
 
-
+    // metodo para calcular cercania entre dos puntos
+    public boolean isWithinRadius(double userLatitude, double userLongitude,
+                                  double referenceLatitude, double referenceLongitude, float radius) {
+        float[] results = new float[1];
+        Location.distanceBetween(userLatitude, userLongitude, referenceLatitude, referenceLongitude, results);
+        return results[0] <= radius;
+    }
     @RequiresApi(api = Build.VERSION_CODES.R)
     public String crearArchivo(String archivo){
         String ruta = null;
@@ -709,14 +758,6 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
 
     }
 
-
-
-   /* private void startForegroundLocation(){
-        Intent serviceIntent = new Intent(this, ServicioGPS.class);
-        serviceIntent.putExtra("inputExtra", input);
-        ContextCompat.startForegroundService(this, serviceIntent);
-    }
-*/
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         Log.e("KeyPower", "" + event.getKeyCode());
@@ -802,12 +843,14 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
 
     @SuppressLint("ServiceCast")
     public  Position getCoordenadas(){
-        return TrackingController.getPosition();
+        TrackingController gpsCoords = new TrackingController(main);
 
+        return  gpsCoords.getCoordenadas();
     }
     @Override
     public void onBackPressed() {
         //super.onBackPressed();
+        super.onBackPressed();
         this.moveTaskToBack(true);
     }
 
@@ -890,6 +933,11 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
         alertaTemp = new AlertDialog.Builder(this)
                 .setMessage(message)
                 .setPositiveButton("OK", okListener);
+        if (ActivityCompat.checkSelfPermission(getApplicationContext(), Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            // Solicitar permisos
+            ActivityCompat.requestPermissions((Activity) getApplicationContext(), new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, REQUEST_CODE);
+            return;
+        }
 
         alertaTemp.setNegativeButton("Cancelar", new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface dialog, int id) {
@@ -915,25 +963,6 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
                 return false;
         }
         return true;
-    }
-
-    public String md5(String s) {
-        try {
-            // Create MD5 Hash
-            MessageDigest digest = java.security.MessageDigest.getInstance("MD5");
-            digest.update(s.getBytes());
-            byte messageDigest[] = digest.digest();
-
-            // Create Hex String
-            StringBuffer hexString = new StringBuffer();
-            for (int i=0; i<messageDigest.length; i++)
-                hexString.append(Integer.toHexString(0xFF & messageDigest[i]));
-            return hexString.toString();
-
-        } catch (Exception e) {
-            //e.printStackTrace();
-        }
-        return "";
     }
 
     protected void desplegarMenu(){
@@ -998,54 +1027,49 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
                 break;
             case MotionEvent.ACTION_MOVE:
                 RelativeLayout.LayoutParams layoutParams = (RelativeLayout.LayoutParams) view.getLayoutParams();
-                //layoutParams.leftMargin = X - _xDelta;
                 layoutParams.topMargin = Y - _yDelta;
-                /*layoutParams.rightMargin = 0 - 250;
-                layoutParams.bottomMargin = 0 - 250;*/
                 view.setLayoutParams(layoutParams);
                 break;
         }
         return false;
     }
 
-    public void actualizar_verison(){
-        RequestQueue queue = Volley.newRequestQueue(this);
-        String url ="https://app.prestan2.com/v7/apk_versions/app_version.php";
-        String versionName = BuildConfig.VERSION_NAME;
-
-        StringRequest stringRequest = new StringRequest(Request.Method.POST, url,
-                new Response.Listener<String>() {
-                    @Override
-                    public void onResponse(String response) {
-                        Log.i("Server",  ""+ response);
-                        try {
-                            JSONObject respObj = new JSONObject(response);
-                            if(respObj.getString("actualizar") =="true"){
-                               update_app();
-                            }
-                        } catch (JSONException e) {
-                            e.printStackTrace();
-                        }
-
-                    }
-                }, new Response.ErrorListener() {
-            @Override
-            public void onErrorResponse(VolleyError error) {
-                Log.i("Server",  "error: "+ error.getMessage());
-
+    // Método para manejar la respuesta del usuario
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == PERMISSIONS_REQUEST_LOCATION) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                startNewService();
+            } else {
+                Toast.makeText(this, "Permiso de ubicación denegado. No se puede iniciar el servicio.", Toast.LENGTH_SHORT).show();
             }
-        }){
-            protected Map<String, String> getParams(){
-                Map<String, String> postData = new HashMap<>();
-                postData.put("app_version", versionName );
-                return postData;
+        }
+
+
+        if (requestCode == CAM_REQUEST) {
+            // Verificar si los permisos fueron concedidos
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                launchCamera();
+            } else {
+                Toast.makeText(this, "Permiso de cámara denegado", Toast.LENGTH_SHORT).show();
             }
-        };
-        queue.add(stringRequest);
+        }
+        if (requestCode == 1) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                // Permiso concedido
+                Log.i("Permiso", "Permiso de escritura otorgado");
+            } else {
+                // Permiso denegado
+                Log.i("Permiso", "Permiso de escritura denegado");
+                Toast.makeText(this, "Es necesario el permiso de escritura", Toast.LENGTH_SHORT).show();
+            }
+        }
+
     }
 
-
-    private void startNewService(){
+    public void startNewService(){
+        Log.i("TrackingController2", "startNewService");
         boolean checkPermission = true;
         boolean permission = true;
         if (checkPermission) {
@@ -1060,13 +1084,18 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
                 }
                 return;
             }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 101);
+            }
+
         }
 
         if (permission) {
+
             ContextCompat.startForegroundService(getApplicationContext(), new Intent(main, TrackingService.class));
             alarmManager.setInexactRepeating(AlarmManager.ELAPSED_REALTIME_WAKEUP,
                     ALARM_MANAGER_INTERVAL, ALARM_MANAGER_INTERVAL, alarmIntent);
-           Log.i("startNewService","ENTRO");
         }
 
     }
@@ -1075,24 +1104,32 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
     @Override
     protected void onResume() {
         super.onResume();
-        try{
-            try{
-                db = new DB(main);
-                db.abrir();
-                perTipo = db.getPerTipo();
-            }catch (Exception e){}finally {
-                try{
-                    db.cerrar();
-                }catch (Exception e){}
+
+        try {
+            // Obtener datos de la base de datos local
+            db = new DB(main);
+            db.abrir();
+            perTipo = db.getPerTipo();
+        } catch (Exception e) {
+            Log.e("DBError", "Error al obtener datos de la base de datos: " + e.getMessage());
+        } finally {
+            try {
+                if (db != null) db.cerrar();
+            } catch (Exception e) {
+                Log.e("DBError", "Error al cerrar la base de datos: " + e.getMessage());
             }
-        }catch (Exception e){
-            Log.e("IUerr", "" + e.getMessage());
-            Log.e("IUerr", "" + e.getMessage());
         }
-        if(perTipo != null && perTipo.getGps() == 1){
-            managerGPS = (LocationManager) getSystemService( Context.LOCATION_SERVICE );
-            if ( !managerGPS.isProviderEnabled( LocationManager.GPS_PROVIDER ) ) {
+
+        // Verificar si el GPS está habilitado y los permisos están concedidos
+        if (perTipo != null && perTipo.getGps() == 1) {
+            managerGPS = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+
+            // Verificar si el GPS está activado
+            if (managerGPS != null && !managerGPS.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                Log.i("TrackingController2", "GPS desactivado");
                 activarGPS();
+            } else {
+                Log.i("TrackingController2", "GPS activo");
             }
         }
     }
@@ -1105,8 +1142,8 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
 
     @Override
     protected void onDestroy() {
-//        startForegroundLocation();
         super.onDestroy();
+        LocalBroadcastManager.getInstance(this).unregisterReceiver(locationReceiver);
     }
 
     public void activarGPS() {
@@ -1139,37 +1176,6 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
             dialogGPS.show();
         }
     }
-
-
-    public static String getDeviceImei(Context ctx) {
-        TelephonyManager telephonyManager = (TelephonyManager) ctx.getSystemService(Context.TELEPHONY_SERVICE);
-        if (android.os.Build.VERSION.SDK_INT >= 26) {
-
-            return telephonyManager.getImei();
-        }
-        return telephonyManager.getDeviceId();
-    }
-
-    private  String carpeta(){
-        String sSDpath = null;
-        File   fileCur = null;
-        for( String sPathCur : Arrays.asList( "ext_card", "external_sd", "ext_sd", "external", "extSdCard",  "externalSdCard")) // external sdcard
-        {
-            fileCur = new File( "/mnt/", sPathCur);
-            if( fileCur.isDirectory() && fileCur.canWrite())
-            {
-                sSDpath = fileCur.getAbsolutePath();
-                break;
-            }
-        }
-        fileCur = null;
-        if( sSDpath == null)  sSDpath = Environment.getExternalStorageDirectory().getAbsolutePath();
-        Log.i("carpeta", "" + sSDpath);
-
-        return sSDpath;
-
-    }
-
 
     public ImageView getImgQR() {
         return imgQR;
@@ -1206,9 +1212,6 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
 
         @Override
         public void run() {
-            //synchronized (this){
-
-            //while(true){
 
             try{
                 deleteCache();
@@ -1313,11 +1316,32 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
         startActivity(inDipositivos);
     }
 
-    public static boolean isBluetoothHeadsetConnected() {
+    public void showAppVersion(Context context) {
+        try {
+            // Obtener información del paquete
+            PackageManager packageManager = context.getPackageManager();
+            PackageInfo packageInfo = packageManager.getPackageInfo(context.getPackageName(), 0);
 
+            // Obtener el versionName
+            String versionName = packageInfo.versionName;
+
+            // Mostrarlo en un Toast
+            Toast.makeText(context, "Version: " + versionName, Toast.LENGTH_SHORT).show();
+        } catch (PackageManager.NameNotFoundException e) {
+            e.printStackTrace();
+            Toast.makeText(context, "Error al obtener la versión", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    public static boolean isBluetoothHeadsetConnected(Context context) {
         BluetoothAdapter mBluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
+
+        if (ActivityCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+            return false;
+        }
+
         return mBluetoothAdapter != null && mBluetoothAdapter.isEnabled()
-                && mBluetoothAdapter.getProfileConnectionState(BluetoothHeadset.HEADSET) == BluetoothHeadset.STATE_CONNECTED;
+                && mBluetoothAdapter.getProfileConnectionState(BluetoothHeadset.HEADSET) == BluetoothAdapter.STATE_CONNECTED;
     }
 
     public void salir(){
@@ -1330,13 +1354,12 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
         java.lang.System.exit(0);
     }
 
-    @Override
     protected void onStart() {
-        //startNewService();
         super.onStart();
+
+        showAppVersion(this);
         cacheLimpiar();
     }
-
     public void deleteCache() {
         try {
             File dir = main.getCacheDir();
@@ -1392,64 +1415,59 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
         String SENT = "SMS_SENT";
         String DELIVERED = "SMS_DELIVERED";
 
-        PendingIntent sentPI = PendingIntent.getBroadcast(this, 0, new Intent(SENT), 0);
+        PendingIntent sentPI = PendingIntent.getBroadcast(this, 0, new Intent(SENT), PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent deliveredPI = PendingIntent.getBroadcast(this, 0, new Intent(DELIVERED), PendingIntent.FLAG_IMMUTABLE);
 
-        PendingIntent deliveredPI = PendingIntent.getBroadcast(this, 0, new Intent(DELIVERED), 0);
-
-        //---when the SMS has been sent---
-        registerReceiver(new BroadcastReceiver(){
+//---cuando se ha enviado el SMS---
+        BroadcastReceiver sentReceiver = new BroadcastReceiver() {
             @Override
-            public void onReceive(Context arg0, Intent arg1) {
-                switch (getResultCode())
-                {
+            public void onReceive(Context context, Intent intent) {
+                switch (getResultCode()) {
                     case Activity.RESULT_OK:
-                        Toast.makeText(getBaseContext(), "Mensaje enviado.", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(context, "Mensaje enviado.", Toast.LENGTH_SHORT).show();
                         break;
                     case SmsManager.RESULT_ERROR_GENERIC_FAILURE:
-                        Toast.makeText(main, "Se ha producido un error al enviar.", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(context, "Se ha producido un error al enviar.", Toast.LENGTH_SHORT).show();
                         break;
                     case SmsManager.RESULT_ERROR_NO_SERVICE:
-                        Toast.makeText(main, "Sin servicio", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(context, "Sin servicio", Toast.LENGTH_SHORT).show();
                         break;
                     case SmsManager.RESULT_ERROR_NULL_PDU:
-                        Toast.makeText(main, "Se ha producido un error al enviar.", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(context, "Se ha producido un error al enviar.", Toast.LENGTH_SHORT).show();
                         break;
                     case SmsManager.RESULT_ERROR_RADIO_OFF:
-                        Toast.makeText(main, "Se ha producido un error al enviar.", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(context, "Se ha producido un error al enviar.", Toast.LENGTH_SHORT).show();
                         break;
                 }
+                // Desregistra este receptor
+                unregisterReceiver(this);
             }
-        }, new IntentFilter(SENT));
+        };
 
-        //---when the SMS has been delivered---
-        registerReceiver(new BroadcastReceiver(){
+//---cuando el SMS ha sido entregado---
+        BroadcastReceiver deliveredReceiver = new BroadcastReceiver() {
             @Override
-            public void onReceive(Context arg0, Intent arg1) {
-                switch (getResultCode())
-                {
+            public void onReceive(Context context, Intent intent) {
+                switch (getResultCode()) {
                     case Activity.RESULT_OK:
-                        Toast.makeText(main, "SMS Liverado", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(context, "SMS entregado", Toast.LENGTH_SHORT).show();
                         break;
                     case Activity.RESULT_CANCELED:
-                        Toast.makeText(main, "El mensaje no pudo ser enviado.", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(context, "El mensaje no pudo ser enviado.", Toast.LENGTH_SHORT).show();
                         break;
                 }
+                // Desregistra este receptor
+                unregisterReceiver(this);
             }
-        }, new IntentFilter(DELIVERED));
+        };
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(sentReceiver, new IntentFilter(SENT), Context.RECEIVER_NOT_EXPORTED);
+            registerReceiver(deliveredReceiver, new IntentFilter(DELIVERED), Context.RECEIVER_NOT_EXPORTED);
+        }
 
         SmsManager sms = SmsManager.getDefault();
         sms.sendTextMessage(phoneNumber, null, message, sentPI, deliveredPI);
     }
-
-    /*   public void limpiarCache(){
-
-           try{
-               FileUtils.deleteQuietly(main.getCacheDir());
-           }catch (Exception e){
-               Log.e("ErrorC", "" + e.getMessage());
-           }
-       }
-   */
     public void cacheLimpiar(){
 
         try{
@@ -1478,7 +1496,7 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
                                     Log.i("REFERENCE","refere: " + referenciaFirebase);
                                     Log.i("FIREBASE_USER","Usuario : " + perTipo.getNombre());
                                     startNewService(); //llamar servicio en segundo plano cuando hay login
-                                    intervalo_GPS(1000); // 1 segu
+//                                    intervalo_GPS(10§00); // 1 segu
                                 }
                             }catch (Exception e){
                                 Log.e("EXCEPCIONFIRE","" + e.getMessage());
@@ -1527,7 +1545,7 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
                     Log.i("FIREBASE_LOGOUT"," entro: " );
                     intentServicio = new Intent(this, TrackingService.class);
                     stopService(intentServicio);
-                    stopHandler();
+                    detenerIntervaloGPS();
                 }catch (Exception e){
                     Log.i("FIREBASE_LOGOUT","No entro: " + e.getMessage());
                 }
@@ -1536,26 +1554,110 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
         }catch (Exception e){}
     }
 
-    public void intervalo_GPS( int milsec){
-        final Handler h = new Handler();
-        h.postDelayed(new Runnable()
-        {
+    public void detenerIntervaloGPS() {
+        if (handlerGPS != null && runnableGPS != null) {
+            handlerGPS.removeCallbacks(runnableGPS); // Detiene el intervalo
+            handlerGPS = null;                       // Limpia las referencias
+            runnableGPS = null;
+            Log.d("IntervaloGPS", "Intervalo GPS detenido");
+        }
+    }
+    public void intervalo_GPS(int milsec) {
+        handlerGPS = new Handler();   // Inicializa el Handler
+
+        runnableGPS = new Runnable() {
             @Override
-            public void run()
-            {
-                Log.i("test_interval","probando...");
-//                startNewService(); // Invoca el serivicio en segundo plano
-                h.postDelayed(this, milsec);
+            public void run() {
+
+                getCoordenadas();
+                handlerGPS.postDelayed(this, milsec); // Repite después de 'milsec'
             }
-        }, milsec); // Se llamara el servicio cada 10min
+        };
+
+        handlerGPS.postDelayed(runnableGPS, milsec); // Inicia el intervalo
     }
 
-    public void stopHandler() {
-
-    }
     public static MainActivity getMain(){
 
         return main;
+    }
+
+
+    private void processCapturedImage(File file) {
+
+        // 1. Corregir orientación EXIF
+        Bitmap bitmap = null;
+        try {
+            ExifInterface exif = new ExifInterface(file.getAbsolutePath());
+            int orientation = exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
+
+            // Decodificar bitmap con orientación corregida
+            BitmapFactory.Options options = new BitmapFactory.Options();
+            options.inPreferredConfig = Bitmap.Config.RGB_565;  // Más eficiente para JPEG
+            bitmap = BitmapFactory.decodeFile(file.getAbsolutePath(), options);
+
+            // Aplicar rotación
+            Matrix matrix = new Matrix();
+            switch (orientation) {
+                case ExifInterface.ORIENTATION_ROTATE_90:
+                    matrix.postRotate(90);
+                    break;
+                case ExifInterface.ORIENTATION_ROTATE_180:
+                    matrix.postRotate(180);
+                    break;
+                case ExifInterface.ORIENTATION_ROTATE_270:
+                    matrix.postRotate(270);
+                    break;
+            }
+            if (!matrix.isIdentity()) {
+                bitmap = Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
+            }
+        } catch (IOException e) {
+            Log.e("CameraError", "Error EXIF: " + e.getMessage());
+        }
+
+        if (bitmap == null) {
+            Log.e("CameraError", "Bitmap nulo después de decodificación");
+            return;
+        }
+
+        // 2. Optimizar compresión
+        ByteArrayOutputStream byteStream = new ByteArrayOutputStream();
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 80, byteStream);  // 80% de calidad
+        byte[] byteArray = byteStream.toByteArray();
+
+        // 3. Codificación Base64 URL-Safe
+        String base64Image = Base64.encodeToString(byteArray, Base64.NO_WRAP)
+                .replace("+", "%2B")
+                .replace("/", "%2F")
+                .replace("=", "%3D");
+
+        Log.d("CameraDebug", "" + base64Image);
+
+
+        // 4. Llamada JavaScript optimizada
+        if (browser != null) {
+            String jsCall = String.format(
+                    "javascript:(function(){" +
+                            "try{" +
+                            "onImageCaptured('data:image/jpeg;base64,%s');" +
+                            "}catch(e){console.error('Error en onImageCaptured:',e);}" +
+                            "})()",
+                    base64Image
+            );
+
+            // Usar evaluateJavascript para mejor rendimiento (API 19+)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+                browser.evaluateJavascript(jsCall, null);
+            } else {
+                browser.loadUrl(jsCall);
+            }
+
+            Log.d("JSCall", "Llamada JS ejecutada");
+        }
+
+        // 5. Liberar recursos
+        bitmap.recycle();
     }
 
     @Override
@@ -1564,7 +1666,9 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
         super.onActivityResult(requestCode, resultCode, data);
         Cursor cursor = null;
         int idx = 0;
-        //String result = null;
+
+        Toast.makeText(main, ""+requestCode , Toast.LENGTH_LONG).show();
+
         try {
             switch (requestCode) {
                 case 0:
@@ -1577,16 +1681,25 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
                     cursor.close();
                     bm = ExifUtil.rotateBitmap(resultSrc, bm);
                     break;
-                case 1:
-                    bm = MediaStore.Images.Media.getBitmap(main.getContentResolver(), data.getData());
-                    cursor = getContentResolver()
-                            .query(data.getData(), null, null, null, null);
-                    cursor.moveToFirst();
-                    idx = cursor.getColumnIndex(MediaStore.Audio.Media.DATA);
-                    resultSrc = cursor.getString(idx);
-                    cursor.close();
-                    bm = ExifUtil.rotateBitmap(resultSrc, bm);
+
+
+                case CAM_REQUEST:
+
+
+                    Log.e("CameraError", "photoFile  "  + photoFile.length());
+
+                    Log.e("CameraError", "photoFile  "  + photoFile);
+
+                    if (resultCode == RESULT_OK || (photoFile != null && photoFile.exists() && photoFile.length() > 0)) {
+                        processCapturedImage(photoFile);
+                    } else {
+                        // El usuario canceló o hubo un error
+                        Log.e("CameraError", "La captura de la imagen fue cancelada o falló: resultCode = " + resultCode);
+                        Toast.makeText(this, "La captura de la imagen fue cancelada", Toast.LENGTH_SHORT).show();
+                    }
+
                     break;
+
             }
 
             BitmapFactory.Options bmOptions = new BitmapFactory.Options();
@@ -1631,28 +1744,32 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
             //sending image to server
         } catch (Exception e) {
         }
-
-        // }catch (Exception e){
-        //   Log.e("ErorFoto", "" + e.getMessage());
-        //}
     }
 
-        public void tomarImagen(String url){
+    public void tomarImagen(String url){
 
         urlTemp = url;
         try{
-            /*archivos = new Archivos(main);
-            Intent camara_intent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
-            camara_intent.putExtra(MediaStore.EXTRA_OUTPUT, Uri.fromFile(archivos.getFile("tlc_pf.jpg")));
-            startActivityForResult(camara_intent, CAM_REQUEST);*/
-
             Intent pickPhoto = new Intent(Intent.ACTION_PICK,
-                    android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+            android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
             startActivityForResult(pickPhoto , 0);
         }catch (Exception e){
             Log.e("Camara", "" + e.getMessage());
         }
+}
+
+    private File createImageFile() throws IOException {
+    String timeStamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(new Date());
+    String imageFileName = "JPEG_" + timeStamp + "_";
+    File storageDir = getExternalFilesDir(Environment.DIRECTORY_PICTURES);
+    if (storageDir != null && !storageDir.exists()) {
+        storageDir.mkdirs();
     }
+    File image = File.createTempFile(imageFileName, ".jpg", storageDir);
+    currentPhotoPath = image.getAbsolutePath(); // Guarda la ruta si la necesitas luego
+    Log.d("CameraDebug", "Imagen guardada en: " + currentPhotoPath);
+    return image;
+}
 
     // Base64
     public void tomarImagen(){
@@ -1667,16 +1784,51 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
         }
     }
 
-    // Base64
+
+    private void launchCamera() {
+        Intent takePictureIntent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+        // Verifica que exista alguna actividad que pueda manejar el intent de la cámara
+        if (takePictureIntent.resolveActivity(getPackageManager()) != null) {
+
+            try {
+                photoFile = createImageFile();
+            } catch (IOException ex) {
+                Log.e("Camera", "Error al crear el archivo de imagen: " + ex.getMessage());
+                return;
+            }
+            // Si el archivo fue creado exitosamente, obtén su URI y agrégalo al intent
+            if (photoFile != null) {
+                Uri photoURI = FileProvider.getUriForFile(
+                        this,
+                        "com.mediasoft.prestan2.fileprovider", // Debe coincidir con el authorities definido en AndroidManifest.xml
+                        photoFile);
+                takePictureIntent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                takePictureIntent.putExtra(MediaStore.EXTRA_OUTPUT, photoURI);
+                startActivityForResult(takePictureIntent, CAM_REQUEST);
+            }
+        } else {
+            Log.e("Camera", "No se encontró ninguna aplicación de cámara.");
+        }
+    }
+
     public void camara(){
 
-        urlTemp = null;
-        try{
-            archivos = new Archivos(main);
-            Intent camara_intent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
-            startActivityForResult(camara_intent, CAM_REQUEST);
-        }catch (Exception e){
-            Log.e("Camara", "" + e.getMessage());
+        String[] permissions = {
+                Manifest.permission.CAMERA,
+
+         Manifest.permission.WRITE_EXTERNAL_STORAGE
+        };
+
+        // Verificar permisos de cámara y escritura (puedes usar ActivityCompat o tu PermissionManager)
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED ||
+                ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+
+            // Solicitar permisos (este método es asíncrono; asegúrate de manejar el callback en onRequestPermissionsResult)
+
+            ActivityCompat.requestPermissions(this, permissions, CAM_REQUEST);
+        } else {
+            // Permisos ya otorgados, lanza la cámara
+            launchCamera();
         }
     }
 
@@ -1689,16 +1841,5 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
         }
         return false;
     }
-    protected static double getBatteryLevel(Context context) {
-        Intent batteryIntent = context.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-        if (batteryIntent != null) {
-            int level = batteryIntent.getIntExtra(BatteryManager.EXTRA_LEVEL, 0);
-            int scale = batteryIntent.getIntExtra(BatteryManager.EXTRA_SCALE, 1);
-            return (level * 100.0) / scale;
-        }
-        return 0;
-    }
-
-
 
 }

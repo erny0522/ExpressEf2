@@ -2,11 +2,13 @@ package com.mediasoft.prestan2.control;
 
 import android.content.Context;
 import android.content.Intent;
+import android.location.Location;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Matrix;
 import android.graphics.RectF;
+import android.location.Location;
 import android.location.LocationManager;
 import android.net.Uri;
 import android.util.Base64;
@@ -19,8 +21,10 @@ import android.widget.Toast;
 import com.mediasoft.prestan2.AndroidPositionProvider;
 import com.mediasoft.prestan2.BuildConfig;
 import com.mediasoft.prestan2.MainActivity;
+import com.mediasoft.prestan2.Position;
 import com.mediasoft.prestan2.PositionProvider;
 import com.mediasoft.prestan2.TrackingController;
+import com.mediasoft.prestan2.TrackingController2;
 import com.mediasoft.prestan2.TrackingService;
 import org.json.JSONObject;
 
@@ -53,29 +57,58 @@ public class HandlerControl {
     private Intent mapIntent;
     private PerTipo perTipo;
     private LocationManager managerGPS;
-
-    private static TrackingController serviceLocation;
+     private TrackingController2 trackingController;
     public HandlerControl(MainActivity _contxt, WebView _webView ) {
 
         activity = _contxt;
         webView = _webView;
     }
 
+
     @JavascriptInterface
     public String getCoordenadas(){
-
         if(activity.getCoordenadas() == null){
             return "0.00,0.00";
         }
-        Log.i("coordenadas", "Latitude: " +activity.getCoordenadas().getLatitude() );
-        Log.i("coordenadas", "Longitude: " +activity.getCoordenadas().getLongitude() );
+
+//        Boolean radio = activity.isWithinRadius(activity.getCoordenadas().getLatitude(),activity.getCoordenadas().getLongitude(),latitudeReference,longitudeReference,20);
+//        Log.i("coordenadas", "Radio: " +radio);
+//
+
+        Log.i("coordenadas", "Latitude: " + activity.getCoordenadas() );
+
+
 
         return activity.getCoordenadas().getLatitude() + "," + activity.getCoordenadas().getLongitude();
 
-
-//        return activity.getCoordenadas().getLatitude() + "," + activity.getCoordenadas().getLongitude() + "," + activity.getCoordenadas().getBattery() + "," + activity.getCoordenadas().getSpeed();
     }
 
+    @JavascriptInterface
+        public void testCoords(LocationCallback callback) {
+        Log.i("testCoords", "entro: "  );
+
+
+    }
+
+    // Interfaz para recibir la ubicación
+    public interface LocationCallback {
+        void onLocationReceived(String latitude, String longitude);
+    }
+    @JavascriptInterface
+    public void  validar_geocerca(){
+
+    //        Boolean radio = activity.isWithinRadius(activity.getCoordenadas().getLatitude(),activity.getCoordenadas().getLongitude(),latitudeReference,longitudeReference,200);
+    //        String radioString = radio ? "Esta dentro del radio" : "No esta dentro del radio";
+    //        Toast.makeText(activity.getApplicationContext(), radioString, Toast.LENGTH_LONG).show();
+    //
+    //
+    //        Log.i("coordenadasXX", "latitudeReference: " +activity.getCoordenadas() );
+    //        Log.i("coordenadasXX", "longitudeReference: " +activity.getCoordenadas().getLongitude() );
+
+
+
+
+    }
     @JavascriptInterface
     public String getCanalSocket(){
 
@@ -90,6 +123,11 @@ public class HandlerControl {
         }catch (Exception e){}
     }
 
+    @JavascriptInterface
+
+    public void tomarFoto(){
+        activity.camara();
+    }
     @JavascriptInterface
     public void selImg(){
 

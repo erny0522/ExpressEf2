@@ -23,33 +23,23 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.content.pm.PackageManager;
-import android.location.Location;
 import android.location.LocationManager;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
 import android.preference.PreferenceManager;
-import android.telephony.TelephonyManager;
 import android.util.Log;
-
-import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
-
-import com.google.firebase.database.DatabaseReference;
-import com.google.firebase.database.FirebaseDatabase;
-import com.mediasoft.prestan2.db.DB;
-import com.mediasoft.prestan2.modelo.PerTipo;
-
-import java.util.HashMap;
-import java.util.Map;
+import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 
 public class TrackingService extends Service {
 
-    public static final String ACTION_STARTED = "org.traccar.action.SERVICE_STARTED";
-    public static final String ACTION_STOPPED = "org.traccar.action.SERVICE_STOPPED";
+    public static final String ACTION_STARTED = "ocom.mediasoft.prestan2.action.SERVICE_STARTED";
+    public static final String ACTION_STOPPED = "com.mediasoft.prestan2.action.SERVICE_STOPPED";
+    public static final String ACTION_LOCATION_UPDATE = "com.mediasoft.prestan2.ACTION_LOCATION_UPDATE";
+
 
     private static final String TAG = TrackingService.class.getSimpleName();
     private static final int NOTIFICATION_ID = 1;
@@ -57,7 +47,7 @@ public class TrackingService extends Service {
     private static LocationManager locationManager;
 
     private PowerManager.WakeLock wakeLock;
-    private TrackingController trackingController;
+    private TrackingController2 trackingController;
 
     private static Notification createNotification(Context context) {
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, MainApplication.PRIMARY_CHANNEL)
@@ -74,7 +64,7 @@ public class TrackingService extends Service {
         } else {
             intent = new Intent(android.provider.Settings.ACTION_SETTINGS);
         }
-        builder.setContentIntent(PendingIntent.getActivity(context, 0, intent, 0));
+        builder.setContentIntent(PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE));
         return builder.build();
     }
 
@@ -88,6 +78,8 @@ public class TrackingService extends Service {
         public void onCreate() {
 
             startForeground(NOTIFICATION_ID, createNotification(this));
+            Log.i(TAG, "startForeground ejecutado");
+
             stopForeground(true);
         }
 
@@ -114,8 +106,24 @@ public class TrackingService extends Service {
             wakeLock.acquire();
         }
 
-        trackingController = new TrackingController(this);
-        trackingController.start();
+        if (trackingController == null) {
+            trackingController = new TrackingController2(this);
+        }
+
+        // Agregar listener para enviar actualizaciones a la WebView
+        trackingController.addLocationListener(new TrackingController2.LocationUpdateListener() {
+            @Override
+            public void onLocationUpdated(Position position) {
+                sendLocationUpdate(position);
+            }
+
+            @Override
+            public void onLocationError(String error) {
+                Log.e("TrackingService", "Error en la ubicación: " + error);
+            }
+        });
+
+        trackingController.startTracking();
 
      /*   if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
 
@@ -124,6 +132,13 @@ public class TrackingService extends Service {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             ContextCompat.startForegroundService(this, new Intent(this, HideNotificationService.class));
         }
+    }
+
+    private void sendLocationUpdate(Position position) {
+        Intent intent = new Intent(ACTION_LOCATION_UPDATE);
+        intent.putExtra("latitude", position.getLatitude());
+        intent.putExtra("longitude", position.getLongitude());
+        LocalBroadcastManager.getInstance(this).sendBroadcast(intent);
     }
 
     @Override
@@ -152,7 +167,7 @@ public class TrackingService extends Service {
             wakeLock.release();
         }
         if (trackingController != null) {
-            trackingController.stop();
+            trackingController.stopTracking();
         }
     }
 

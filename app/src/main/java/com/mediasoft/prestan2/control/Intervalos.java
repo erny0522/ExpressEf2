@@ -2,10 +2,10 @@ package com.mediasoft.prestan2.control;
 
 import android.os.Handler;
 import android.util.Log;
-
+import com.mediasoft.prestan2.MainActivity;
 public class Intervalos {
     private int milisegundos =0;
-
+    MainActivity activity;
     public  Intervalos(int milisegundos){
         this.milisegundos = milisegundos;
     }
@@ -23,7 +23,8 @@ public class Intervalos {
                 public void run()
                 {
                     Log.i("test_interval","probando...");
-//                startNewService(); // Invoca el serivicio en segundo plano
+
+                //startNewSer   vice(); // Invoca el serivicio en segundo plano
                     h.postDelayed(this, 3000);
                 }
             }, 3000); // Se llamara el servicio cada 10min

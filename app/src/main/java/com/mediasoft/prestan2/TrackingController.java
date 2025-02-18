@@ -66,6 +66,10 @@
     import java.util.List;
     import java.util.Map;
 
+    import android.Manifest;
+    import android.location.LocationListener;
+    import android.os.Bundle;
+
     public class TrackingController implements PositionProvider.PositionListener, NetworkManager.NetworkHandler {
 
         private static final String TAG = TrackingController.class.getSimpleName();
@@ -97,7 +101,20 @@
         private static final int SIGNAL_STRENGTH_NONE_OR_UNKNOWN = 0;
         private static final int SIGNAL_STRENGTH_POOR = 1;
 
+        private float latitud_referencia;
+        private float longitud_referencia;
 
+        public float getLongitud_referencia() {
+            return longitud_referencia;
+        }
+
+        public  void setLongitud_referencia(float longitud_referencia) {
+            this.longitud_referencia = longitud_referencia;
+        }
+
+
+        private static final long MIN_TIME_BETWEEN_UPDATES = 5000; // 1 segundo
+        private static final float MIN_DISTANCE_CHANGE_FOR_UPDATES = 5; // 1 metro
         public TrackingController(Context context) {
 
             this.context = context;
@@ -107,6 +124,7 @@
             databaseHelper = new DatabaseHelper(context);
             networkManager = new NetworkManager(context, this);
             isOnline = networkManager.isOnline();
+
 
 
             main = this;
@@ -124,7 +142,15 @@
             }
             try {
                 Log.e("START_READ", "startUpdate: Inicio ");
-                positionProvider.startUpdates();
+//                positionProvider.startUpdates();
+                try{
+//                    getCoordenadas();
+                    startLocationUpdates();
+
+                } catch (Exception e){
+                    Log.e("START_READ", "EXCEPCION: " + e.getMessage());
+
+                };
                 Log.e("START_READ", "startUpdate: ");
             } catch (SecurityException e) {
                 Log.w(TAG, e);
@@ -147,8 +173,8 @@
         public void onPositionUpdate(Position position) {
             StatusActivity.addMessage(context.getString(R.string.status_location_update));
             Log.i("ONPOSITION", "" + position.getLongitude());
-            Log.i("ONPOSITION", "" + position.getId());
-            getCoordenadas();
+            Log.i("ONPOSITIONxx", "a" + position.getId());
+//            getCoordenadas();
         }
 
         @Override
@@ -240,11 +266,10 @@
         private void send(final Position position) {
             log("send", position);
             String request = ProtocolFormatter.formatRequest(url, position);
-            Log.e("SENDREQUEST_ERN", "URL: " + url);
             RequestManager.sendRequestAsync(request, new RequestManager.RequestHandler() {
                 @Override
                 public void onComplete(boolean success) {
-                    Log.e("SENDREQUEST_ERN", "SUCCESS: " + success);
+                 ;
                     if (success) {
                         if (buffer) {
                             delete(position);
@@ -281,17 +306,101 @@
             return 0;
         }
 
-        @SuppressLint("ServiceCast")
-        public  Position getCoordenadas() {
+        private void updatePosition(Location location) {
+            if (location != null) {
+                position.setLatitude(location.getLatitude());
+                position.setLongitude(location.getLongitude());
+                position.setAltitude(location.getAltitude());
+                position.setAccuracy(location.getAccuracy());
+                position.setSpeed((int) location.getSpeed() * 3600 / 1000);
+                position.setBattery(getBatteryLevel(context));
+                position.setTimestamp(ServerValue.TIMESTAMP);
+                position.setSenal(getSignalDbm(context));
+                try {
+                    position.setImei(getDeviceImei(context));
+                } catch (Exception e) {
+                    Log.e("IMEI_ERROR", "" + e.getMessage());
+                }
+                try {
+                    db = new DB(context);
+                    db.abrir();
+                    perTipo = db.getPerTipo();
+                    if (perTipo != null) {
+                        position.setId(perTipo.getIdRemote());
+                        position.setDispositivo(perTipo.getNombre());
+                    }
+                } catch (Exception e) {
+                    Log.e(TAG, "Error al obtener datos de la base de datos local", e);
+                } finally {
+                    try {
+                        if (db != null) db.cerrar();
+                    } catch (Exception e) {
+                        Log.e(TAG, "Error al cerrar la base de datos local", e);
+                    }
+                }
+            }
+        }
 
-            Log.i("Erny_test", "Entro");
+        private void sendDataToFirebase(){
+            if (databaseFirebase == null) {
+                databaseFirebase = FirebaseDatabase.getInstance();
+            }
+            if (referenciaFirebase == null) {
+                referenciaFirebase = databaseFirebase.getReference("coordenadas");
+            }
+            if (databaseFirebase != null && referenciaFirebase != null && perTipo != null) {
+                Map<String, Position> coordenadaUser = new HashMap<>();
+
+                coordenadaUser.put("coordenada", position);
+                try {
+                    FirebaseServices.enviarCoordenadas(position, perTipo);
+                } catch (Exception e) {
+                    Log.e(TAG, "Error al enviar coordenadas a Firebase", e);
+                }
+            }
+        }
+        public void startLocationUpdates() {
+            position = new Position();
+            locationManager = (LocationManager) context.getSystemService(Context.LOCATION_SERVICE);
+
+            // Verifica permisos antes de solicitar actualizaciones
+            if (ActivityCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
+                    ActivityCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                Log.e(TAG, "Permisos de ubicación no concedidos.");
+                return; // Salir si no hay permisos
+            }
+
+            LocationListener locationListener = new LocationListener() {
+                public void onLocationChanged(Location location) {
+                    // Se llama a este método cada vez que se recibe una nueva ubicación
+                    Log.i(TAG, "onLocationChanged: " + location);
+
+                    updatePosition(location);
+                    sendDataToFirebase(); // Enviar datos actualizados a Firebase
+                }
+
+                public void onStatusChanged(String provider, int status, Bundle extras) {}
+
+                public void onProviderEnabled(String provider) {}
+
+                public void onProviderDisabled(String provider) {}
+            };
+
+            locationManager.requestLocationUpdates(
+                    LocationManager.GPS_PROVIDER,
+                    MIN_TIME_BETWEEN_UPDATES,
+                    MIN_DISTANCE_CHANGE_FOR_UPDATES,
+                    locationListener);
+
+            locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, MIN_TIME_BETWEEN_UPDATES, MIN_DISTANCE_CHANGE_FOR_UPDATES, locationListener);
+        }
+        public  Position getCoordenadas() {
 
             position = new Position();
             locationManager = (LocationManager) context.getSystemService(Context.LOCATION_SERVICE);
             @SuppressLint("MissingPermission")
-//            Location location = locationManager.getLastKnownLocation(LocationManager.PASSIVE_PROVIDER);
             Location location = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER);
-
+            Log.i(TAG, "getCoordenadas: " + location);
             //validar si location es diferente de null
             if(location != null){
                 position.setLatitude(location.getLatitude());
@@ -299,10 +408,11 @@
                 position.setAltitude(location.getAltitude());
                 position.setAccuracy(location.getAccuracy());
                 position.setSpeed((int) location.getSpeed()*3600 /1000);
+
             }
 
             position.setBattery(getBatteryLevel(context));
-            position.setCourse(location.getBearing());
+//            position.setCourse(location.getBearing());
             position.setTimestamp(ServerValue.TIMESTAMP);
             position.setSenal(getSignalDbm(context));
             try {
@@ -339,15 +449,15 @@
             }
             if (databaseFirebase != null && referenciaFirebase != null && perTipo != null) {
                 Map<String, Position> coordenadaUser = new HashMap<>();
+
                 coordenadaUser.put("coordenada", position);
                 try {
                     FirebaseServices.enviarCoordenadas(position, perTipo);
-
                 } catch (Exception e) {
                     Log.i("TRACKING_CONTROLLER", "NO ENTRO: ");
                 }
             }
-            //     Fin/  Envio a Firebase
+
             return position;
         }
 
@@ -425,6 +535,11 @@
         }
 
         public static Position getPosition(){
+
+            Log.i("position_coordenadas", "latitude: " + position.getLatitude());
+            Log.i("position_coordenadas", "longitude: " + position.getLongitude());
+
+
             return position;
         }
     }
