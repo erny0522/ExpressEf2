@@ -27,8 +27,8 @@ android {
         buildConfigField 'boolean', 'HIDDEN_APP', 'false'
         minSdkVersion 23
         targetSdkVersion 35
-        versionCode 21// debe subir el version code luego de un cambio en la app
-        versionName "3.0.1"
+        versionCode 20// debe subir el version code luego de un cambio en la app
+        versionName "3.0.0"
         multiDexEnabled true
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
