@@ -77,7 +77,6 @@ import com.android.volley.VolleyError;
 import com.android.volley.toolbox.JsonObjectRequest;
 import com.android.volley.toolbox.StringRequest;
 import com.android.volley.toolbox.Volley;
-import com.dcastalia.localappupdate.DownloadApk;
 import com.google.android.gms.location.LocationRequest;
 import com.google.android.gms.maps.model.LatLng;
 import com.google.android.gms.tasks.OnCompleteListener;
@@ -92,7 +91,6 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -377,6 +375,9 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
                 }
             }
 
+
+
+
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 super.onPageStarted(view, url, favicon);
@@ -416,7 +417,26 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
             }
         });
 
+        if (savedInstanceState != null) {
+            browser.restoreState(savedInstanceState);
+        } else {
+            browser.loadUrl(urls[0]);
+        }
+
     }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        browser.saveState(outState);
+    }
+
+    @Override
+    protected void onRestoreInstanceState(Bundle savedInstanceState) {
+        super.onRestoreInstanceState(savedInstanceState);
+        browser.restoreState(savedInstanceState);
+    }
+
     private void sendLocationToWebView(double lat, double lon) {
 //        Toast.makeText(this, "Latitud: " + lat + ", Longitud: " + lon, Toast.LENGTH_SHORT).show();
         if (browser != null) {
@@ -436,13 +456,6 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
             sendLocationToWebView(latitude, longitude);
         }
     };
-    public void update_app(){
-        //url de las actualizaciones de los apks
-        String url = "https://dev.prestan2.com/v7/apk_versions/app.apk";
-        DownloadApk downloadApk = new DownloadApk(MainActivity.this);
-        downloadApk.startDownloadingApk(url);
-        downloadApk.startDownloadingApk(url, "app_prestan2");
-    }
 
     private boolean isCameraPermissionGranted() {
         return ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
@@ -485,55 +498,24 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
         queue.add(jsonObjectRequest);
     }
 
-    public void compartirPdf(String celular, String urlRecibo,  String esTexto,String nombre){
-        if( esTexto.equals("0")){
+    public void compartirPdf(String celular, String urlRecibo, String esTexto, String nombre) {
+        Log.e("compartirx", "" + esTexto);
 
-            if (urlRecibo != null){
-                try {
-                    URL url = new URL(urlRecibo);
-                    HttpURLConnection connection = (HttpURLConnection) url.openConnection();
-                    connection.setDoInput(true);
-                    connection.connect();
-                    InputStream input = connection.getInputStream();
-                    File file = new File(getCacheDir(), nombre + ".pdf");
-                    FileOutputStream fos = new FileOutputStream(file);
-                    byte[] buffer = new byte[1024];
-                    int len;
-                    while ((len = input.read(buffer)) != -1) {
-                        fos.write(buffer, 0, len);
-                    }
-                    fos.flush();
-                    fos.close();
-                    input.close();
-                    Intent intent = new Intent(Intent.ACTION_SEND);
-                    intent.addFlags(FLAG_GRANT_READ_URI_PERMISSION);
-                    intent.setType("application/pdf");
-                    Uri uri = FileProvider.getUriForFile(this, "com.mediasoft.prestan2.provider", file);
-                    intent.putExtra(Intent.EXTRA_STREAM, uri);
-                    startActivity(Intent.createChooser(intent, "Compartir PDF"));
-                } catch (IOException e) {
-                    Log.e("errorCompartir", "" + e.getMessage());
-                    Toast.makeText(getApplication(), "Error al compartir el PDF", Toast.LENGTH_LONG).show();
-                }
-
-            } else {
-                Toast.makeText(getApplication(), "Error al compartir el recibo",Toast.LENGTH_LONG).show();
-            }
-
-        } else if (esTexto.equals("1")) {
-            Intent sharingIntent = new Intent(Intent.ACTION_SEND);
-            sharingIntent.setType("text/plain");
-            sharingIntent.putExtra(Intent.EXTRA_TEXT, urlRecibo);
-            startActivity(Intent.createChooser(sharingIntent, "Compartir via"));
+        if (urlRecibo == null || urlRecibo.isEmpty()) {
+            Toast.makeText(getApplication(), "Error al compartir el recibo", Toast.LENGTH_LONG).show();
+            return;
         }
-        else if(esTexto.equals("4")){
-            try {
+
+        try {
+            if (esTexto.equals("0") || esTexto.equals("3")) {
+                // Descargar y compartir PDF
                 URL url = new URL(urlRecibo);
                 HttpURLConnection connection = (HttpURLConnection) url.openConnection();
                 connection.setDoInput(true);
                 connection.connect();
                 InputStream input = connection.getInputStream();
-                File file = new File(getCacheDir(), nombre + ".png"); // Cambia la extensión según el formato de la imagen
+
+                File file = new File(getCacheDir(), nombre + ".pdf");
                 FileOutputStream fos = new FileOutputStream(file);
                 byte[] buffer = new byte[1024];
                 int len;
@@ -544,19 +526,130 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
                 fos.close();
                 input.close();
 
+                Uri uri = FileProvider.getUriForFile(this, "com.mediasoft.prestan2.fileprovider", file);
+
                 Intent intent = new Intent(Intent.ACTION_SEND);
                 intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                intent.setType("image/*"); // Cambia el tipo MIME a image/*
-                Uri uri = FileProvider.getUriForFile(this, "com.mediasoft.prestan2.provider", file);
+                intent.setType("application/pdf");
+                intent.putExtra(Intent.EXTRA_STREAM, uri);
+                startActivity(Intent.createChooser(intent, "Compartir PDF"));
+
+            } else if (esTexto.equals("1")) {
+                // Compartir como texto
+                Intent sharingIntent = new Intent(Intent.ACTION_SEND);
+                sharingIntent.setType("text/plain");
+                sharingIntent.putExtra(Intent.EXTRA_TEXT, urlRecibo);
+                startActivity(Intent.createChooser(sharingIntent, "Compartir vía"));
+
+            } else if (esTexto.equals("4")) {
+                // Descargar y compartir imagen
+                URL url = new URL(urlRecibo);
+                HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+                connection.setDoInput(true);
+                connection.connect();
+                InputStream input = connection.getInputStream();
+
+                File file = new File(getCacheDir(), nombre + ".png");
+                FileOutputStream fos = new FileOutputStream(file);
+                byte[] buffer = new byte[1024];
+                int len;
+                while ((len = input.read(buffer)) != -1) {
+                    fos.write(buffer, 0, len);
+                }
+                fos.flush();
+                fos.close();
+                input.close();
+
+                Uri uri = FileProvider.getUriForFile(this, "com.mediasoft.prestan2.fileprovider", file);
+
+                Intent intent = new Intent(Intent.ACTION_SEND);
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                intent.setType("image/*");
                 intent.putExtra(Intent.EXTRA_STREAM, uri);
                 startActivity(Intent.createChooser(intent, "Compartir Imagen"));
-            } catch (IOException e) {
-                Log.e("errorCompartir", "" + e.getMessage());
-                Toast.makeText(getApplication(), "Error al compartir la imagen", Toast.LENGTH_LONG).show();
             }
-        }
 
+        } catch (IOException e) {
+            Log.e("errorCompartir", "" + e.getMessage());
+            Toast.makeText(getApplication(), "Error al compartir el archivo", Toast.LENGTH_LONG).show();
+        }
     }
+
+
+//    public void compartirPdf(String celular, String urlRecibo,  String esTexto,String nombre){
+//
+//        Log.e("compartirx", "" + esTexto);
+//        if( esTexto.equals("0")){
+//
+//            if (urlRecibo != null){
+//                try {
+//                    URL url = new URL(urlRecibo);
+//                    HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+//                    connection.setDoInput(true);
+//                    connection.connect();
+//                    InputStream input = connection.getInputStream();
+//                    File file = new File(getCacheDir(), nombre + ".pdf");
+//                    FileOutputStream fos = new FileOutputStream(file);
+//                    byte[] buffer = new byte[1024];
+//                    int len;
+//                    while ((len = input.read(buffer)) != -1) {
+//                        fos.write(buffer, 0, len);
+//                    }
+//                    fos.flush();
+//                    fos.close();
+//                    input.close();
+//                    Intent intent = new Intent(Intent.ACTION_SEND);
+//                    intent.addFlags(FLAG_GRANT_READ_URI_PERMISSION);
+//                    intent.setType("application/pdf");
+//                    Uri uri = FileProvider.getUriForFile(this, "com.mediasoft.prestan2.provider", file);
+//                    intent.putExtra(Intent.EXTRA_STREAM, uri);
+//                    startActivity(Intent.createChooser(intent, "Compartir PDF"));
+//                } catch (IOException e) {
+//                    Log.e("errorCompartir", "" + e.getMessage());
+//                    Toast.makeText(getApplication(), "Error al compartir el PDF", Toast.LENGTH_LONG).show();
+//                }
+//
+//            } else {
+//                Toast.makeText(getApplication(), "Error al compartir el recibo",Toast.LENGTH_LONG).show();
+//            }
+//
+//        } else if (esTexto.equals("1")) {
+//            Intent sharingIntent = new Intent(Intent.ACTION_SEND);
+//            sharingIntent.setType("text/plain");
+//            sharingIntent.putExtra(Intent.EXTRA_TEXT, urlRecibo);
+//            startActivity(Intent.createChooser(sharingIntent, "Compartir via"));
+//        }
+//        else if(esTexto.equals("4")){
+//            try {
+//                URL url = new URL(urlRecibo);
+//                HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+//                connection.setDoInput(true);
+//                connection.connect();
+//                InputStream input = connection.getInputStream();
+//                File file = new File(getCacheDir(), nombre + ".png"); // Cambia la extensión según el formato de la imagen
+//                FileOutputStream fos = new FileOutputStream(file);
+//                byte[] buffer = new byte[1024];
+//                int len;
+//                while ((len = input.read(buffer)) != -1) {
+//                    fos.write(buffer, 0, len);
+//                }
+//                fos.flush();
+//                fos.close();
+//                input.close();
+//
+//                Intent intent = new Intent(Intent.ACTION_SEND);
+//                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+//                intent.setType("image/*"); // Cambia el tipo MIME a image/*
+//                Uri uri = FileProvider.getUriForFile(this, "com.mediasoft.prestan2.fileprovider", file);
+//                intent.putExtra(Intent.EXTRA_STREAM, uri);
+//                startActivity(Intent.createChooser(intent, "Compartir Imagen"));
+//            } catch (IOException e) {
+//                Log.e("errorCompartir", "" + e.getMessage());
+//                Toast.makeText(getApplication(), "Error al compartir la imagen", Toast.LENGTH_LONG).show();
+//            }
+//        }
+//
+//    }
 
     public void compartirPdfWs(String celular, String pdfUrl,String nombre, String esTexto) {
         if (pdfUrl != null) {
@@ -584,7 +677,7 @@ public class MainActivity extends AppCompatActivity implements View.OnTouchListe
                         intent.putExtra("jid", celular + "@s.whatsapp.net");
                         intent.setPackage("com.whatsapp");
                         intent.setType("application/pdf");
-                        Uri uri = FileProvider.getUriForFile(this, "com.mediasoft.prestan2.provider", file);
+                        Uri uri = FileProvider.getUriForFile(this, "com.mediasoft.prestan2.fileprovider", file);
                         intent.putExtra(Intent.EXTRA_STREAM, uri);
                         startActivity(Intent.createChooser(intent, "Compartir PDF"));
                     } catch (IOException e) {

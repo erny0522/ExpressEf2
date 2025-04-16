@@ -305,7 +305,6 @@ public class HandlerControl {
 
     @JavascriptInterface
     public void compartir( String asunto, String url, String esTexto,String nombre){
-
         new Thread(new Runnable() {
             @Override
             public void run() {
